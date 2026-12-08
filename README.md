@@ -1,13 +1,18 @@
 # MISG Java iOS Runtime
 
-Experimental build project for Java 17 and Java 21 JREs targeting iOS/iPadOS on Apple ARM64 devices.
+Experimental build project for Java 8, Java 17, and Java 21 JREs targeting iOS/iPadOS on Apple ARM64 devices.
 
 ## Targets
 
 | Runtime | Java version | Platform | Architecture | Output |
 |---|---:|---|---|---|
+| Java 8 | 8 | Darwin / iOS | AArch64 / ARM64 | `misg-java8-ios-arm64.tar.xz` |
 | Java 17 | 17 | Darwin / iOS | AArch64 / ARM64 | `misg-java17-ios-arm64.tar.xz` |
 | Java 21 | 21 | Darwin / iOS | AArch64 / ARM64 | `misg-java21-ios-arm64.tar.xz` |
+
+## Build Java 8
+
+Open **Actions → Build Java 8 iOS Runtime → Run workflow**. The workflow uses the iOS ARM64 OpenJDK 8 build scripts and patches from `AngelAuraMC/angelauramc-openjdk-build`, pinned to a specific source commit. The result is checked for Java 8, Darwin, ARM64, and Mach-O architecture before it is uploaded as a workflow artifact.
 
 ## Build Java 17
 
@@ -27,7 +32,7 @@ The workflow runs on a macOS runner, builds only the iOS ARM64 target, checks ru
 
 ## Validation status
 
-A successful GitHub Actions build is not proof that a JRE works on a physical iPad. Each runtime must still be installed and tested on an actual iOS/iPadOS device, followed by a Minecraft launch test.
+A successful GitHub Actions build is not proof that a JRE works on a physical iPad. Each runtime must still be installed and tested on an actual iOS/iPadOS device, followed by a Minecraft launch test. Java 8 is the next runtime being prepared; it is not available in the catalog until its build, release, and catalog validation are complete.
 
 Do not publish an artifact to MISG-Resources or mark a Java version as verified until device testing succeeds.
 
