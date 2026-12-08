@@ -12,7 +12,7 @@ Experimental build project for Java 8, Java 17, and Java 21 JREs targeting iOS/i
 
 ## Build Java 8
 
-Open **Actions → Build Java 8 iOS Runtime → Run workflow**. The workflow uses the iOS ARM64 OpenJDK 8 build scripts and patches from `AngelAuraMC/angelauramc-openjdk-build`, pinned to a specific source commit. The result is checked for Java 8, Darwin, ARM64, and Mach-O architecture before it is uploaded as a workflow artifact.
+Open **Actions → Build Java 8 iOS Runtime → Run workflow**. The workflow uses the iOS ARM64 OpenJDK 8 build scripts and patches from `AngelAuraMC/angelauramc-openjdk-build`, pinned to a specific source commit. It installs XQuartz as a macOS cask and pre-installs `ldid`; the upstream build's internal Homebrew install is skipped to avoid attempting to install XQuartz as a formula. The result is checked for Java 8, Darwin, ARM64, and Mach-O architecture before it is uploaded as a workflow artifact.
 
 ## Build Java 17
 
