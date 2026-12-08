@@ -1,0 +1,98 @@
+name: Build Java 17 iOS Runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: java17-ios-runtime
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Darwin ARM64 JRE
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - name: Checkout runtime project
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned OpenJDK build source
+        uses: actions/checkout@v4
+        with:
+          repository: PojavLauncherTeam/android-openjdk-build-multiarch
+          ref: f3936fba6fcf14f45202c5dd8d2d8179dde051b2
+          path: upstream
+
+      - name: Set up Java 17 build JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install macOS build dependencies
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          brew install autoconf fontconfig ldid
+          brew install --cask xquartz
+          xcode-select -p
+          xcrun --sdk iphoneos --show-sdk-path
+          test -d /opt/X11/include/X11
+
+      - name: Prepare upstream build script
+        working-directory: upstream
+        run: |
+          mkdir -p patches/jre_17/ios
+          cp ../patches/jre_17/ios/0001-fix-apple-fdopen.diff patches/jre_17/ios/
+          sed -i '' 's/brew install fontconfig ldid xquartz autoconf/brew install fontconfig ldid autoconf/' 6_buildjdk.sh
+          sed -i '' 's/ -DTARGET_OS_OSX//' 6_buildjdk.sh
+          ! grep -q -- '-DTARGET_OS_OSX' 6_buildjdk.sh
+          chmod +x 1_ci_build_arch_aarch64.sh
+          chmod +x 2_ci_build_global.sh
+          chmod +x 6_buildjdk.sh
+
+      - name: Build Java 17 for iOS ARM64
+        working-directory: upstream
+        env:
+          CI: 'true'
+          BUILD_IOS: '1'
+          TARGET_VERSION: '17'
+          TARGET_JDK: aarch64
+          JVM_VARIANTS: server
+          JDK_DEBUG_LEVEL: release
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          export PATH="/opt/procursus/bin:/opt/homebrew/bin:$PATH"
+          export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+          bash 1_ci_build_arch_aarch64.sh
+          test -n "$(find . -maxdepth 1 -name 'jre17*.tar.xz' -print -quit)"
+
+      - name: Validate and checksum runtime
+        working-directory: upstream
+        run: |
+          archive="$(find . -maxdepth 1 -name 'jre17*.tar.xz' -print -quit)"
+          mkdir -p ../validated ../runtime-check
+          cp "$archive" ../validated/misg-java17-ios-arm64.tar.xz
+          tar -xJf ../validated/misg-java17-ios-arm64.tar.xz -C ../runtime-check
+          release_file="$(find ../runtime-check -name release -type f -print -quit)"
+          test -n "$release_file"
+          grep -q 'JAVA_VERSION="17' "$release_file"
+          grep -q 'OS_NAME="Darwin"' "$release_file"
+          grep -q 'OS_ARCH="aarch64"' "$release_file"
+          jvm="$(find ../runtime-check -name libjvm.dylib -type f -print -quit)"
+          test -n "$jvm"
+          file "$jvm" | grep -E 'Mach-O.*arm64|arm64.*Mach-O'
+          shasum -a 256 ../validated/misg-java17-ios-arm64.tar.xz | tee ../validated/SHA256SUMS
+
+      - name: Upload runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: misg-java17-ios-arm64
+          path: |
+            validated/misg-java17-ios-arm64.tar.xz
+            validated/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
