@@ -11,10 +11,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: java8-ios-runtime
-  cancel-in-progress: true
-
 jobs:
   build:
     name: Build Darwin ARM64 JRE
@@ -41,11 +37,12 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
-          brew install autoconf fontconfig ldid
+          brew install autoconf ldid
           brew install --cask xquartz
           xcode-select -p
           xcrun --sdk iphoneos --show-sdk-path
           test -d /opt/X11/include/X11
+          test -x /opt/X11/bin/Xquartz
 
       - name: Build Java 8 for iOS ARM64
         working-directory: upstream
@@ -54,10 +51,12 @@ jobs:
           TARGET_JDK: aarch64
           JVM_VARIANTS: server
           JDK_DEBUG_LEVEL: release
+          J316SAP: '1'
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
           export PATH="/opt/procursus/bin:/opt/homebrew/bin:$PATH"
           export JAVA_HOME="$(/usr/libexec/java_home -v 1.8)"
+          java -version
           bash ci_build_arch_aarch64.sh
           test -n "$(find . -maxdepth 1 -name 'jre8-ios-arm64-*.tar.xz' -print -quit)"
 
