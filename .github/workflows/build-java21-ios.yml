@@ -45,6 +45,8 @@ jobs:
       - name: Prepare upstream build script
         working-directory: upstream
         run: |
+          mkdir -p patches/jre_21/ios
+          cp ../patches/jre_21/ios/0001-fix-apple-fdopen.diff patches/jre_21/ios/
           sed -i '' 's/brew install fontconfig ldid xquartz autoconf/brew install fontconfig ldid autoconf/' 6_buildjdk.sh
           chmod +x 1_ci_build_arch_aarch64.sh
           chmod +x 2_ci_build_global.sh
