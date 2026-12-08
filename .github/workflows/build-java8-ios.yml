@@ -27,18 +27,13 @@ jobs:
           ref: f03a5a05d76394bc3e91317e9ff4b8c21e5cb802
           path: upstream
 
-      - name: Set up build JDK 8
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '8'
-
       - name: Install macOS build dependencies
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
           brew install autoconf ldid
-          brew install --cask xquartz
+          brew install --cask temurin@8 xquartz
+          /usr/libexec/java_home -V
           xcode-select -p
           xcrun --sdk iphoneos --show-sdk-path
           test -d /opt/X11/include/X11
@@ -56,6 +51,7 @@ jobs:
         run: |
           export PATH="/opt/procursus/bin:/opt/homebrew/bin:$PATH"
           export JAVA_HOME="$(/usr/libexec/java_home -v 1.8)"
+          test -x "$JAVA_HOME/bin/java"
           java -version
           bash ci_build_arch_aarch64.sh
           test -n "$(find . -maxdepth 1 -name 'jre8-ios-arm64-*.tar.xz' -print -quit)"
