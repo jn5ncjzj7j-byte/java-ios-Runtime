@@ -173,6 +173,10 @@ jobs:
           if content.count(marker) != 1:
               raise SystemExit("Could not locate the Java 17 post-patch hook")
           script.write_text(content.replace(marker, "  python3 ../fix_java17_ios.py\n\n" + marker, 1))
+          apply_line = "find ../patches/jre_${TARGET_VERSION}/ios -name \"*.diff\" -print0 | xargs -0 -I {} sh -c 'echo \"Applying {}\" && git apply --reject --whitespace=fix {} || (echo \"git apply failed (iOs patch set)\" && exit 1)'"
+          if content.count(apply_line) != 1:
+              raise SystemExit("Could not locate the iOS patch application command")
+          script.write_text(script.read_text().replace("git apply --reject --whitespace=fix {}", "git apply --recount --reject --whitespace=fix {}", 1))
           PY
           cat > 5_clonejdk.sh <<'SH'
           #!/bin/bash
