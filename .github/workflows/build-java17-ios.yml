@@ -53,108 +53,61 @@ jobs:
         run: |
           mkdir -p patches/jre_17/ios
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
           patch = Path("patches/jre_17/ios/jdk17u_ios.diff")
           text = patch.read_text()
-          replacements = [
-              (
-                  """@@ -59,7 +59,7 @@ while test $# -gt 0 ; do
-                   -- )   # Stop option processing
-                       shift; break ;;
-                   aarch64-* )
-              -            config=`echo $1 | sed 's/^aarch64-/arm-/'`
-              +            config=`echo $1 | sed 's/^aarch64-/arm-/' | sed 's/-ios/-darwin/g'`
-                       sub_args="$sub_args $config"
-                       shift; ;;
-                   - )    # Use stdin as input.
-                       sub_args="$sub_args $1"
-                       shift; break ;;
-              @@ -74,7 +74,7 @@ done
-               result=`. $DIR/autoconf-config.sub $sub_args "$@"`
-               exitcode=$?
-               
-              -result=`echo $result | sed "s/^arm-/aarch64-/"`
-              +result=`echo $result | sed "s/^arm-/aarch64-/" | sed "s/-darwin/-ios/g"`
-               
-               echo $result
-               exit $exitcode""",
-                  """@@ -38,6 +38,10 @@ while test $# -gt 0 ; do
-                   case $1 in
-              +        aarch64-* )
-              +            config=`echo $1 | sed 's/^aarch64-/arm-/' | sed 's/-ios/-darwin/g'`
-              +            sub_args="$sub_args $config"
-              +            shift; ;;
-                           -- )   # Stop option processing
-                               shift; break ;;
-                           - )    # Use stdin as input.
-                               sub_args="$sub_args $1"
-                               shift; break ;;
-              @@ -51,6 +55,7 @@
-               result=`. $DIR/autoconf-config.sub $sub_args "$@"`
-               exitcode=$?
-               
-              +result=`echo $result | sed "s/^arm-/aarch64-/" | sed "s/-darwin/-ios/g"`
-               echo $result
-               exit $exitcode""",
-              ),
-              (
-                  """@@ -609,7 +611,7 @@ else # not windows
-                         JAWT_LIBS += -lawt_xawt
-                       else
-                         JAWT_LIBS += -lawt_headless
-              -          ifeq ($(call isTargetOs, linux), true)
-              +          ifeq ($(call isTargetOs, linux macosx), true)
-                           JAWT_CFLAGS += -DHEADLESS
-                         endif
-                       endif""",
-                  """@@ -634,7 +634,7 @@ else # not windows
-                         JAWT_LIBS += -lawt_xawt
-                       else
-                         JAWT_LIBS += -lawt_headless
-              -          ifeq ($(call isTargetOs, linux), true)
-              +          ifeq ($(call isTargetOs, linux macosx), true)
-                           JAWT_CFLAGS += -DHEADLESS
-                         endif
-                       endif""",
-              ),
-              (
-                  """@@ -855,7 +857,7 @@ else
-                   MACOSX_METAL_VERSION_MIN=10.14.0
-               endif
-               
-              -ifeq ($(call isTargetOs, macosx), true)
-              +ifeq ($(call isTargetOs, macosx_NOTIOS), true)
-                 SHADERS_SRC := $(TOPDIR)/src/java.desktop/macosx/native/libawt_lwawt/java2d/metal/shaders.metal""",
-                  """@@ -874,3 +874,3 @@
-               ################################################################################
-               
-              -ifeq ($(call isTargetOs, macosx), true)
-              +ifeq ($(call isTargetOs, macosx_NOTIOS), true)""",
-              ),
-              (
-                  """@@ -41,6 +42,7 @@
-               #include "utilities/vmError.hpp"
-               
-               #include <signal.h>
-              +
-              +#include <sys/mman.h>
-               
-               
-               static const char* get_signal_name(int sig, char* out, size_t outlen);""",
-                  """@@ -41,3 +41,4 @@
-               #include "utilities/vmError.hpp"
-               
-               #include <signal.h>
-              +#include <sys/mman.h>""",
-              ),
-          ]
-
-          for old, new in replacements:
-              if old not in text:
-                  raise SystemExit("Expected Java 17 patch section was not found")
-              text = text.replace(old, new, 1)
-
+          config = "\\n".join([
+              "diff --git a/make/autoconf/build-aux/config.sub b/make/autoconf/build-aux/config.sub",
+              "index 8f5a5cf52..0226bc5be 100644",
+              "--- a/make/autoconf/build-aux/config.sub",
+              "+++ b/make/autoconf/build-aux/config.sub",
+              "@@ -38,6 +38,10 @@ while test $# -gt 0 ; do",
+              "    case $1 in",
+              "+        aarch64-* )",
+              "+            config=`echo $1 | sed 's/^aarch64-/arm-/' | sed 's/-ios/-darwin/g'`",
+              "+            sub_args=\"$sub_args $config\"",
+              "+            shift; ;;",
+              "        -- )   # Stop option processing",
+              "            shift; break ;;",
+              "        - )    # Use stdin as input.",
+              "            sub_args=\"$sub_args $1\"",
+              "            shift; break ;;",
+              "@@ -51,5 +55,6 @@",
+              " result=`. $DIR/autoconf-config.sub $sub_args \"$@``",
+              " exitcode=$?",
+              " ",
+              "+result=`echo $result | sed \"s/^arm-/aarch64-/\" | sed \"s/-darwin/-ios/g\"`",
+              " echo $result",
+              " exit $exitcode",
+          ])
+          text, count = re.subn(r"diff --git a/make/autoconf/build-aux/config\\.sub.*?(?=\\ndiff --git |\\Z)", config, text, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not refresh the Java 17 config.sub patch")
+          text, count = re.subn(r"@@ -609,7 \\+611,7 @@ else # not windows\\n.*?(?=\\n@@ )", "\\n".join([
+              "@@ -637 +637 @@",
+              "-      ifeq ($(call isTargetOs, linux), true)",
+              "+      ifeq ($(call isTargetOs, linux macosx), true)",
+          ]), text, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not refresh the Java 17 JAWT patch")
+          text, count = re.subn(r"@@ -855,7 \\+857,7 @@ else\\n.*?(?=\\n\\ndiff --git )", "\\n".join([
+              "@@ -876 +876 @@",
+              "-ifeq ($(call isTargetOs, macosx), true)",
+              "+ifeq ($(call isTargetOs, macosx_NOTIOS), true)",
+          ]), text, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not refresh the Java 17 Metal shader patch")
+          text, count = re.subn(r"@@ -41,6 \\+42,7 @@\\n.*?(?=\\n@@ -584)", "\\n".join([
+              "@@ -41,3 +41,4 @@",
+              " #include \"utilities/vmError.hpp\"",
+              " ",
+              " #include <signal.h>",
+              "+#include <sys/mman.h>",
+          ]), text, count=1, flags=re.S)
+          if count != 1:
+              raise SystemExit("Could not refresh the Java 17 signal patch")
           patch.write_text(text)
           PY
           cat > 5_clonejdk.sh <<'SH'
