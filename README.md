@@ -34,7 +34,9 @@ The workflow runs on a macOS runner, builds only the iOS ARM64 target, checks ru
 
 A successful GitHub Actions build is not proof that a JRE works on a physical iPad. Each runtime must still be installed and tested on an actual iOS/iPadOS device, followed by a Minecraft launch test. Java 8 is the next runtime being prepared; it is not available in the catalog until its build, release, and catalog validation are complete.
 
-Do not publish an artifact to MISG-Resources or mark a Java version as verified until device testing succeeds.
+Test-candidate releases may be published to MISG-Resources after archive validation. Do not mark a runtime as generally verified until physical-device installation and Minecraft launch testing succeed.
+
+Java 17 is published in MISG-Resources as a test candidate. Java 8 is the next build target and is built from the dedicated iOS patch set in `AngelAuraMC/angelauramc-openjdk-build`.
 
 ## Upstream
 
