@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: java17-ios-runtime
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
