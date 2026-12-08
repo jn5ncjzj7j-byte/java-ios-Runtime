@@ -109,10 +109,10 @@ jobs:
           )
           replace_once(
               "make/modules/java.desktop/lib/Awt2dLibraries.gmk",
-              """      JAWT_LIBS += -lawt_headless
+                """      JAWT_LIBS += -lawt_headless
                 ifeq ($(call isTargetOs, linux), true)
                   JAWT_CFLAGS += -DHEADLESS""",
-              """      JAWT_LIBS += -lawt_headless
+                """      JAWT_LIBS += -lawt_headless
                 ifeq ($(call isTargetOs, linux macosx), true)
                   JAWT_CFLAGS += -DHEADLESS"""
           )
