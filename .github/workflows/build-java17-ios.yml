@@ -10,7 +10,7 @@ on:
       - 'patches/jre_17/ios/**'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: java17-ios-runtime
@@ -240,3 +240,20 @@ jobs:
             validated/SHA256SUMS
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Java 17 test runtime release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="runtime-java17-ios-test"
+          asset="validated/misg-java17-ios-arm64.tar.xz"
+          notes="Java 17 iOS arm64 test candidate for MISG LAUNCHER.
+
+          The archive passed Java version, Darwin platform, ARM64 architecture, and archive integrity checks. Physical-device installation and Minecraft launch testing are still required."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --clobber
+            gh release edit "$tag" --title "MISG Java 17 iOS Test Runtime" --notes "$notes" --prerelease
+          else
+            gh release create "$tag" "$asset" --target "$GITHUB_SHA" --title "MISG Java 17 iOS Test Runtime" --notes "$notes" --prerelease
+          fi
