@@ -10,35 +10,30 @@ Experimental build project for Java 8, Java 17, and Java 21 JREs targeting iOS/i
 | Java 17 | 17 | Darwin / iOS | AArch64 / ARM64 | `misg-java17-ios-arm64.tar.xz` |
 | Java 21 | 21 | Darwin / iOS | AArch64 / ARM64 | `misg-java21-ios-arm64.tar.xz` |
 
-## Build Java 8
+## Build Java runtimes
 
-Open **Actions → Build Java 8 iOS Runtime → Run workflow**. The workflow uses the iOS ARM64 OpenJDK 8 build scripts and patches from `AngelAuraMC/angelauramc-openjdk-build`, pinned to a specific source commit. It installs XQuartz as a macOS cask and pre-installs `ldid`; the upstream build's internal Homebrew install is skipped to avoid attempting to install XQuartz as a formula. The result is checked for Java 8, Darwin, ARM64, and Mach-O architecture before it is uploaded as a workflow artifact.
+Use **Actions → Build Java 8/17/21 iOS Runtime → Run workflow**. Each workflow builds a Darwin ARM64 runtime and validates its release metadata and Mach-O architecture before uploading an artifact.
 
-## Build Java 17
+## Build LWJGL 3.4.3 for iOS ARM64
 
-Open **Actions → Build Java 17 iOS Runtime → Run workflow**.
+Use **Actions → Build LWJGL 3.4.3 iOS ARM64 → Run workflow**.
 
-The workflow uses the existing PojavLauncher multi-architecture OpenJDK build scripts and their Java 17 iOS patch set. The upstream source is pinned to commit `f3936fba6fcf14f45202c5dd8d2d8179dde051b2` for repeatability.
+The workflow uses the iOS-specific native build script from [FlameLauncher-SDL3](https://github.com/FlameLaunchers/FlameLauncher-SDL3), pinned to commit `26baafb37b72bf2dc025f7ea225b5d52d4a9d56c`. It builds the iOS ARM64 native libraries from LWJGL 3.4.3 source and assembles the matching platform-independent Java binding JARs from Maven Central.
 
-The build runs on a macOS runner, targets iOS ARM64, validates the JRE release metadata and Mach-O architecture, calculates SHA-256, and uploads the archive as a workflow artifact.
+The artifact contains:
+- iOS ARM64 native libraries: `liblwjgl.dylib`, `liblwjgl_opengl.dylib`, `liblwjgl_stb.dylib`, and `liblwjgl_tinyfd.dylib`.
+- LWJGL 3.4.3 Java modules, including SDL, Vulkan, OpenGL, OpenAL, and the other listed bindings.
+- SHA-256 checksums.
 
-## Build Java 21
-
-Open **Actions → Build Java 21 iOS Runtime → Run workflow**.
-
-The workflow uses the existing PojavLauncher multi-architecture OpenJDK build scripts and their Java 21 iOS patch set as a starting point. The upstream source is pinned to commit `f3936fba6fcf14f45202c5dd8d2d8179dde051b2` for repeatability.
-
-The workflow runs on a macOS runner, builds only the iOS ARM64 target, checks runtime metadata and Mach-O architecture, calculates SHA-256, and uploads the archive as a workflow artifact.
+Important: this is a native build artifact, not yet an Amethyst-integrated runtime. The current native build script does not produce every possible LWJGL native module, and SDL3 itself is a separate native dependency. The Java JARs and native libraries must be matched to the exact Minecraft version and the app's iOS SDL/renderer integration before being added to Amethyst. Do not replace the existing 3.3.3 or 3.4.1 libraries globally until device testing passes.
 
 ## Validation status
 
-A successful GitHub Actions build is not proof that a JRE works on a physical iPad. Each runtime must still be installed and tested on an actual iOS/iPadOS device, followed by a Minecraft launch test. Java 8 is the next runtime being prepared; it is not available in the catalog until its build, release, and catalog validation are complete.
-
-Test-candidate releases may be published to MISG-Resources after archive validation. Do not mark a runtime as generally verified until physical-device installation and Minecraft launch testing succeed.
-
-Java 17 is published in MISG-Resources as a test candidate. Java 8 is the next build target and is built from the dedicated iOS patch set in `AngelAuraMC/angelauramc-openjdk-build`.
+A successful GitHub Actions build is not proof that a JRE or LWJGL works on a physical iPad. Each runtime must still be installed and tested on an actual iOS/iPadOS device, followed by a Minecraft launch test. Do not mark a runtime as generally verified until physical-device installation and Minecraft launch testing succeed.
 
 ## Upstream
 
-- PojavLauncherTeam/android-openjdk-build-multiarch
-- OpenJDK source and iOS patches are supplied by the pinned upstream build repository.
+- [PojavLauncherTeam/android-openjdk-build-multiarch](https://github.com/PojavLauncherTeam/android-openjdk-build-multiarch)
+- [AngelAuraMC/angelauramc-openjdk-build](https://github.com/AngelAuraMC/angelauramc-openjdk-build)
+- [LWJGL/lwjgl3](https://github.com/LWJGL/lwjgl3)
+- [FlameLaunchers/FlameLauncher-SDL3](https://github.com/FlameLaunchers/FlameLauncher-SDL3)

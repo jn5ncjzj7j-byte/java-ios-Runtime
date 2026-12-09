@@ -1,0 +1,90 @@
+name: Build LWJGL 3.4.3 iOS ARM64
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/build-lwjgl-ios.yml'
+      - 'README.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lwjgl-ios-arm64
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and validate LWJGL 3.4.3
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - name: Checkout runtime project
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned iOS native build scripts
+        uses: actions/checkout@v4
+        with:
+          repository: FlameLaunchers/FlameLauncher-SDL3
+          ref: 26baafb37b72bf2dc025f7ea225b5d52d4a9d56c
+          path: lwjgl-ios-build
+
+      - name: Install native build dependencies
+        run: |
+          brew install automake libtool
+
+      - name: Set up build JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build LWJGL native libraries for iOS ARM64
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME }}
+          LWJGL_SUFFIX: '343'
+        run: |
+          chmod +x lwjgl-ios-build/Scripts/build-lwjgl-natives.sh
+          ./lwjgl-ios-build/Scripts/build-lwjgl-natives.sh 3.4.3
+
+      - name: Assemble matching LWJGL Java modules
+        run: |
+          set -euo pipefail
+          VERSION=3.4.3
+          MODULES="lwjgl lwjgl-sdl lwjgl-opengl lwjgl-openal lwjgl-stb lwjgl-tinyfd lwjgl-vma lwjgl-freetype lwjgl-vulkan lwjgl-nanovg lwjgl-shaderc lwjgl-spvc lwjgl-jemalloc"
+          mkdir -p dist/java
+          for module in $MODULES; do
+            url="https://repo.maven.apache.org/maven2/org/lwjgl/$module/$VERSION/$module-$VERSION.jar"
+            curl --fail --location --retry 3 "$url" -o "dist/java/$module-$VERSION.jar"
+            jar tf "dist/java/$module-$VERSION.jar" >/dev/null
+          done
+
+      - name: Validate native binaries and package
+        run: |
+          set -euo pipefail
+          OUT="lwjgl-ios-build/Runtime/Frameworks343"
+          test -s "$OUT/liblwjgl.dylib"
+          test -s "$OUT/liblwjgl_opengl.dylib"
+          test -s "$OUT/liblwjgl_stb.dylib"
+          test -s "$OUT/liblwjgl_tinyfd.dylib"
+          mkdir -p dist/native
+          for lib in "$OUT"/*.dylib; do
+            file "$lib" | grep -E 'Mach-O.*arm64|arm64.*Mach-O'
+            lipo -verify_arch arm64 "$lib"
+            cp "$lib" dist/native/
+          done
+          shasum -a 256 dist/native/* dist/java/* > dist/SHA256SUMS
+          (cd dist && zip -qry ../lwjgl-3.4.3-ios-arm64.zip java native SHA256SUMS)
+          unzip -l lwjgl-3.4.3-ios-arm64.zip
+          test -s lwjgl-3.4.3-ios-arm64.zip
+
+      - name: Upload LWJGL runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lwjgl-3.4.3-ios-arm64
+          path: lwjgl-3.4.3-ios-arm64.zip
+          if-no-files-found: error
+          retention-days: 30
