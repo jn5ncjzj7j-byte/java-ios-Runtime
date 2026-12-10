@@ -21,11 +21,12 @@ Use **Actions → Build LWJGL 3.4.3 iOS ARM64 → Run workflow**.
 The workflow uses the iOS-specific native build script from [FlameLauncher-SDL3](https://github.com/FlameLaunchers/FlameLauncher-SDL3), pinned to commit `26baafb37b72bf2dc025f7ea225b5d52d4a9d56c`. It builds the iOS ARM64 native libraries from LWJGL 3.4.3 source and assembles the matching platform-independent Java binding JARs from Maven Central.
 
 The artifact contains:
-- iOS ARM64 native libraries: `liblwjgl.dylib`, `liblwjgl_opengl.dylib`, `liblwjgl_stb.dylib`, and `liblwjgl_tinyfd.dylib`.
+- iOS ARM64 native libraries: `liblwjgl.dylib`, `liblwjgl_opengl.dylib`, `liblwjgl_stb.dylib`, `liblwjgl_tinyfd.dylib`, `liblwjgl_vma.dylib`, and `liblwjgl_nanovg.dylib`.
+- Shader dependencies: `libshaderc.dylib`, `libspirv-cross.dylib`, and `libSPIRV-Tools.dylib`.
 - LWJGL 3.4.3 Java modules, including SDL, Vulkan, OpenGL, OpenAL, and the other listed bindings.
 - SHA-256 checksums.
 
-Important: this is a native build artifact, not yet an Amethyst-integrated runtime. The current native build script does not produce every possible LWJGL native module, and SDL3 itself is a separate native dependency. The Java JARs and native libraries must be matched to the exact Minecraft version and the app's iOS SDL/renderer integration before being added to Amethyst. Do not replace the existing 3.3.3 or 3.4.1 libraries globally until device testing passes.
+Important: this is a native build artifact, not proof of physical-device compatibility. The 3.4.3 VMA and NanoVG JNI libraries are compiled from the matching LWJGL 3.4.3 source; they must not be substituted with older 3.4.1 binaries. SDL3 and FreeType are separate runtime dependencies supplied by the launcher integration. The Java JARs and native libraries still need to match the exact Minecraft version metadata and the app's iOS SDL/renderer integration before gameplay can be considered verified. Keep the 3.3.3 and 3.4.1 stacks isolated.
 
 ## Validation status
 
@@ -44,3 +45,10 @@ A successful GitHub Actions build is not proof that a JRE or LWJGL works on a ph
 The LWJGL workflow caches its iOS native outputs, SPIR-V dependencies, downloaded Java binding JARs, and Homebrew bottles. Subsequent runs with the same pinned upstream sources reuse those outputs and skip the expensive native compilation steps. Changes to this README no longer trigger a native rebuild; use the workflow's manual dispatch or change its build workflow to start one.
 
 The first run after enabling the cache still has to populate it. A cache hit is only accepted when the required files are present, and the packaging step continues to validate architectures and required shader symbols.
+
+
+## LWJGL 3.4.3 native ABI matching
+
+The iOS workflow builds the VMA and NanoVG JNI libraries from the same LWJGL 3.4.3 source tag as the Java modules. It validates representative JNI exports before packaging. The Amethyst build consumes these 3.4.3 libraries from the downloaded runtime archive and no longer copies the 3.4.1 VMA or NanoVG JNI libraries into the 3.4.3 directory. SDL3 and FreeType remain separate shared dependencies supplied by the existing launcher framework bundle.
+
+A successful compile and symbol check do not establish that every Minecraft renderer or mod works. Vulkan initialization, shader compilation, mod-loader startup, and physical iPad gameplay still require device testing.
