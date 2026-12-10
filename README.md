@@ -37,3 +37,10 @@ A successful GitHub Actions build is not proof that a JRE or LWJGL works on a ph
 - [AngelAuraMC/angelauramc-openjdk-build](https://github.com/AngelAuraMC/angelauramc-openjdk-build)
 - [LWJGL/lwjgl3](https://github.com/LWJGL/lwjgl3)
 - [FlameLaunchers/FlameLauncher-SDL3](https://github.com/FlameLaunchers/FlameLauncher-SDL3)
+
+
+## Build performance
+
+The LWJGL workflow caches its iOS native outputs, SPIR-V dependencies, downloaded Java binding JARs, and Homebrew bottles. Subsequent runs with the same pinned upstream sources reuse those outputs and skip the expensive native compilation steps. Changes to this README no longer trigger a native rebuild; use the workflow's manual dispatch or change its build workflow to start one.
+
+The first run after enabling the cache still has to populate it. A cache hit is only accepted when the required files are present, and the packaging step continues to validate architectures and required shader symbols.
