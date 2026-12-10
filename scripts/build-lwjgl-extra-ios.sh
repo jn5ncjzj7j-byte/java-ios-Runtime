@@ -61,6 +61,9 @@ for lib in liblwjgl_vma.dylib liblwjgl_nanovg.dylib; do
   file "$OUT/$lib"
 done
 
+printf "%s\n" "$REF" > "$OUT/liblwjgl_vma.dylib.source"
+printf "%s\n" "$REF" > "$OUT/liblwjgl_nanovg.dylib.source"
+
 vma_symbols="$(nm -gU "$OUT/liblwjgl_vma.dylib")"
 case "$vma_symbols" in *" _Java_org_lwjgl_util_vma_Vma_nvmaCreateAllocator"*) ;; *) echo "Missing LWJGL 3.4.3 VMA JNI entry point"; exit 1 ;; esac
 case "$vma_symbols" in *" _Java_org_lwjgl_util_vma_Vma_nvmaDestroyAllocator"*) ;; *) echo "Missing LWJGL 3.4.3 VMA destroy entry point"; exit 1 ;; esac
