@@ -7,7 +7,6 @@ on:
       - main
     paths:
       - '.github/workflows/build-lwjgl-ios.yml'
-      - 'README.md'
 
 permissions:
   contents: write
@@ -32,6 +31,19 @@ jobs:
           ref: 26baafb37b72bf2dc025f7ea225b5d52d4a9d56c
           path: lwjgl-ios-build
 
+      - name: Restore native build and dependency caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/Homebrew
+            lwjgl-ios-build/Runtime/Frameworks
+            lwjgl-ios-build/Runtime/Frameworks343
+            ${{ runner.temp }}/spirv-tools
+            dist/java
+          key: lwjgl-ios-343-v2-${{ runner.os }}-${{ hashFiles('.github/workflows/build-lwjgl-ios.yml') }}-26baafb-spirv-ef96ed7
+          restore-keys: |
+            lwjgl-ios-343-v2-${{ runner.os }}-
+
       - name: Install native build dependencies
         run: |
           brew install automake libtool ninja
@@ -47,19 +59,34 @@ jobs:
           LWJGL_SUFFIX: '343'
         run: |
           set -euo pipefail
-          chmod +x lwjgl-ios-build/Scripts/build-lwjgl-natives.sh
-          ./lwjgl-ios-build/Scripts/build-lwjgl-natives.sh 3.4.3
+          if [ ! -s lwjgl-ios-build/Runtime/Frameworks343/liblwjgl.dylib ] || [ ! -s lwjgl-ios-build/Runtime/Frameworks343/liblwjgl_opengl.dylib ] || [ ! -s lwjgl-ios-build/Runtime/Frameworks343/liblwjgl_stb.dylib ] || [ ! -s lwjgl-ios-build/Runtime/Frameworks343/liblwjgl_tinyfd.dylib ]; then
+            chmod +x lwjgl-ios-build/Scripts/build-lwjgl-natives.sh
+            ./lwjgl-ios-build/Scripts/build-lwjgl-natives.sh 3.4.3
+          else
+            echo "Using cached LWJGL native build"
+          fi
 
       - name: Build shaderc with SPIRV-Tools
         run: |
           set -euo pipefail
-          chmod +x lwjgl-ios-build/Scripts/build-shaderc.sh
-          ./lwjgl-ios-build/Scripts/build-shaderc.sh ios
+          if [ ! -s lwjgl-ios-build/Runtime/Frameworks/libshaderc.dylib ]; then
+            chmod +x lwjgl-ios-build/Scripts/build-shaderc.sh
+            ./lwjgl-ios-build/Scripts/build-shaderc.sh ios
+          else
+            echo "Using cached shaderc build"
+          fi
 
       - name: Build SPIRV-Tools shared library for iOS
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/spirv-tools"
+          OUT="lwjgl-ios-build/Runtime/Frameworks343/libSPIRV-Tools.dylib"
+          if [ -s "$OUT" ]; then
+            symbols="$(nm -gU "$OUT")"
+            case "$symbols" in *" T _spvSoftwareVersionString"*) echo "Using cached SPIRV-Tools build" ;; *) rm -f "$OUT" ;; esac
+          fi
+          if [ ! -s "$OUT" ]; then
+          rm -rf "$WORK/src" "$WORK/build"
           mkdir -p "$WORK"
           git init "$WORK/src"
           git -C "$WORK/src" remote add origin https://github.com/KhronosGroup/SPIRV-Tools.git
@@ -89,13 +116,18 @@ jobs:
           case "$symbols" in *" T _spvContextCreate"*) ;; *) echo "Missing spvContextCreate in SPIRV-Tools"; exit 1 ;; esac
           install_name_tool -id "@rpath/libSPIRV-Tools.dylib" "$lib"
           mkdir -p lwjgl-ios-build/Runtime/Frameworks343
-          cp "$lib" lwjgl-ios-build/Runtime/Frameworks343/libSPIRV-Tools.dylib
+          cp "$lib" "$OUT"
+          fi
 
       - name: Build SPIRV-Cross
         run: |
           set -euo pipefail
-          chmod +x lwjgl-ios-build/Scripts/build-spirv-cross.sh
-          ./lwjgl-ios-build/Scripts/build-spirv-cross.sh main
+          if [ ! -s lwjgl-ios-build/Runtime/Frameworks/libspirv-cross.dylib ]; then
+            chmod +x lwjgl-ios-build/Scripts/build-spirv-cross.sh
+            ./lwjgl-ios-build/Scripts/build-spirv-cross.sh main
+          else
+            echo "Using cached SPIRV-Cross build"
+          fi
 
       - name: Assemble upstream LWJGL Java modules
         run: |
@@ -105,8 +137,11 @@ jobs:
           mkdir -p dist/java
           for module in $MODULES; do
             url="https://repo.maven.apache.org/maven2/org/lwjgl/$module/$VERSION/$module-$VERSION.jar"
-            curl --fail --location --retry 3 "$url" -o "dist/java/$module-$VERSION.jar"
-            jar tf "dist/java/$module-$VERSION.jar" >/dev/null
+            target="dist/java/$module-$VERSION.jar"
+            if [ ! -s "$target" ] || ! jar tf "$target" >/dev/null 2>&1; then
+              curl --fail --location --retry 3 "$url" -o "$target"
+            fi
+            jar tf "$target" >/dev/null
           done
 
       - name: Validate native binaries and package
