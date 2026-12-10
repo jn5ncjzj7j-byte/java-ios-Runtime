@@ -56,6 +56,36 @@ jobs:
           chmod +x lwjgl-ios-build/Scripts/build-shaderc.sh
           ./lwjgl-ios-build/Scripts/build-shaderc.sh ios
 
+      - name: Build SPIRV-Tools shared library for iOS
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/spirv-tools"
+          mkdir -p "$WORK"
+          git clone --filter=blob:none https://github.com/KhronosGroup/SPIRV-Tools.git "$WORK/src"
+          git -C "$WORK/src" checkout --detach ef96ed763b43b59b33b31b362f09a02b729fa1c9
+          git clone --filter=blob:none https://github.com/KhronosGroup/SPIRV-Headers.git "$WORK/src/external/spirv-headers"
+          git -C "$WORK/src/external/spirv-headers" checkout --detach 04fd3caa1e8267e4d95c806cad901181728e1006
+          cmake -S "$WORK/src" -B "$WORK/build" -G Ninja \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=ON \
+            -DSPIRV_TOOLS_BUILD_STATIC=OFF \
+            -DSPIRV_TOOLS_LIBRARY_TYPE=SHARED \
+            -DSPIRV_SKIP_EXECUTABLES=ON \
+            -DSPIRV_SKIP_TESTS=ON
+          cmake --build "$WORK/build" --target SPIRV-Tools-shared -j"$(sysctl -n hw.ncpu)"
+          lib="$(find "$WORK/build" -name 'libSPIRV-Tools-shared.dylib' -type f | head -1)"
+          test -s "$lib"
+          lipo "$lib" -verify_arch arm64
+          symbols="$(nm -gU "$lib")"
+          case "$symbols" in *" T _spvSoftwareVersionString"*) ;; *) echo "Missing spvSoftwareVersionString in SPIRV-Tools"; exit 1 ;; esac
+          case "$symbols" in *" T _spvContextCreate"*) ;; *) echo "Missing spvContextCreate in SPIRV-Tools"; exit 1 ;; esac
+          install_name_tool -id "@rpath/libSPIRV-Tools.dylib" "$lib"
+          mkdir -p lwjgl-ios-build/Runtime/Frameworks343
+          cp "$lib" lwjgl-ios-build/Runtime/Frameworks343/libSPIRV-Tools.dylib
+
       - name: Build SPIRV-Cross
         run: |
           set -euo pipefail
@@ -85,11 +115,13 @@ jobs:
           test -s "$OUT/liblwjgl_tinyfd.dylib"
           test -s "$BUILT/libshaderc.dylib"
           test -s "$BUILT/libspirv-cross.dylib"
+          test -s "$OUT/libSPIRV-Tools.dylib"
           cp "$BUILT/libshaderc.dylib" "$OUT/libshaderc.dylib"
           cp "$BUILT/libspirv-cross.dylib" "$OUT/libspirv-cross.dylib"
           shaderc_symbols="$(nm -gU "$OUT/libshaderc.dylib")"
-          case "$shaderc_symbols" in *" _spvSoftwareVersionString"*) ;; *) echo "Missing spvSoftwareVersionString in libshaderc.dylib"; exit 1 ;; esac
           case "$shaderc_symbols" in *" _shaderc_compile_options_set_max_id_bound"*) ;; *) echo "Missing shaderc_compile_options_set_max_id_bound in libshaderc.dylib"; exit 1 ;; esac
+          spirv_tools_symbols="$(nm -gU "$OUT/libSPIRV-Tools.dylib")"
+          case "$spirv_tools_symbols" in *" _spvSoftwareVersionString"*) ;; *) echo "Missing spvSoftwareVersionString in libSPIRV-Tools.dylib"; exit 1 ;; esac
           cross_symbols="$(nm -gU "$OUT/libspirv-cross.dylib")"
           case "$cross_symbols" in *" _spvc_context_create"*) ;; *) echo "Missing spvc_context_create in libspirv-cross.dylib"; exit 1 ;; esac
           mkdir -p dist/native
