@@ -10,7 +10,7 @@ on:
       - 'README.md'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: lwjgl-ios-arm64-${{ github.ref }}
@@ -18,9 +18,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build and validate LWJGL 3.4.3
+    name: Build and validate LWJGL 3.4.3 and shader dependencies
     runs-on: macos-15
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - name: Checkout runtime project
         uses: actions/checkout@v4
@@ -34,7 +34,7 @@ jobs:
 
       - name: Install native build dependencies
         run: |
-          brew install automake libtool
+          brew install automake libtool ninja
 
       - name: Set up build JDK
         uses: actions/setup-java@v4
@@ -49,6 +49,18 @@ jobs:
           set -euo pipefail
           chmod +x lwjgl-ios-build/Scripts/build-lwjgl-natives.sh
           ./lwjgl-ios-build/Scripts/build-lwjgl-natives.sh 3.4.3
+
+      - name: Build shaderc with SPIRV-Tools
+        run: |
+          set -euo pipefail
+          chmod +x lwjgl-ios-build/Scripts/build-shaderc.sh
+          ./lwjgl-ios-build/Scripts/build-shaderc.sh ios
+
+      - name: Build SPIRV-Cross
+        run: |
+          set -euo pipefail
+          chmod +x lwjgl-ios-build/Scripts/build-spirv-cross.sh
+          ./lwjgl-ios-build/Scripts/build-spirv-cross.sh main
 
       - name: Assemble upstream LWJGL Java modules
         run: |
@@ -66,10 +78,19 @@ jobs:
         run: |
           set -euo pipefail
           OUT="lwjgl-ios-build/Runtime/Frameworks343"
+          BUILT="lwjgl-ios-build/Runtime/Frameworks"
           test -s "$OUT/liblwjgl.dylib"
           test -s "$OUT/liblwjgl_opengl.dylib"
           test -s "$OUT/liblwjgl_stb.dylib"
           test -s "$OUT/liblwjgl_tinyfd.dylib"
+          test -s "$BUILT/libshaderc.dylib"
+          test -s "$BUILT/libspirv-cross.dylib"
+          cp "$BUILT/libshaderc.dylib" "$OUT/libshaderc.dylib"
+          cp "$BUILT/libspirv-cross.dylib" "$OUT/libspirv-cross.dylib"
+          nm -gU "$OUT/libshaderc.dylib" > dist-shaderc-symbols.txt
+          grep -q ' _spvSoftwareVersionString$' dist-shaderc-symbols.txt
+          grep -q ' _shaderc_compile_options_set_max_id_bound$' dist-shaderc-symbols.txt
+          nm -gU "$OUT/libspirv-cross.dylib" | grep -q ' _spvc_context_create$'
           mkdir -p dist/native
           for lib in "$OUT"/*.dylib; do
             file "$lib" | grep -E 'Mach-O.*arm64|arm64.*Mach-O'
@@ -88,3 +109,11 @@ jobs:
           path: lwjgl-3.4.3-ios-arm64.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish runtime release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="lwjgl-v3.4.3-ios-arm64"
+          gh release create "$TAG" lwjgl-3.4.3-ios-arm64.zip --repo "$GITHUB_REPOSITORY" --title "LWJGL 3.4.3 iOS ARM64 runtime" --notes "Build-produced iOS ARM64 LWJGL 3.4.3 Java modules and native dependencies. SHA256 checksums are included in the archive." || gh release upload "$TAG" lwjgl-3.4.3-ios-arm64.zip --repo "$GITHUB_REPOSITORY" --clobber
