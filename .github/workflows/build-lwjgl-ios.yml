@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - '.github/workflows/build-lwjgl-ios.yml'
+      - 'scripts/build-lwjgl-extra-ios.sh'
 
 permissions:
   contents: write
@@ -40,7 +41,7 @@ jobs:
             lwjgl-ios-build/Runtime/Frameworks343
             ${{ runner.temp }}/spirv-tools
             dist/java
-          key: lwjgl-ios-343-v2-${{ runner.os }}-${{ hashFiles('.github/workflows/build-lwjgl-ios.yml') }}-26baafb-spirv-ef96ed7
+          key: lwjgl-ios-343-v2-${{ runner.os }}-${{ hashFiles('.github/workflows/build-lwjgl-ios.yml', 'scripts/build-lwjgl-extra-ios.sh') }}-26baafb-spirv-ef96ed7
           restore-keys: |
             lwjgl-ios-343-v2-${{ runner.os }}-
 
@@ -64,6 +65,25 @@ jobs:
             ./lwjgl-ios-build/Scripts/build-lwjgl-natives.sh 3.4.3
           else
             echo "Using cached LWJGL native build"
+          fi
+
+      - name: Build matching LWJGL 3.4.3 VMA and NanoVG natives
+        run: |
+          set -euo pipefail
+          OUT="lwjgl-ios-build/Runtime/Frameworks343"
+          if [ -s "$OUT/liblwjgl_vma.dylib" ] && [ -s "$OUT/liblwjgl_nanovg.dylib" ]; then
+            vma_symbols="$(nm -gU "$OUT/liblwjgl_vma.dylib")"
+            nanovg_symbols="$(nm -gU "$OUT/liblwjgl_nanovg.dylib")"
+            case "$vma_symbols" in *" _Java_org_lwjgl_util_vma_Vma_nvmaCreateAllocator"*) ;; *) rm -f "$OUT/liblwjgl_vma.dylib" ;; esac
+            case "$nanovg_symbols" in *" _Java_org_lwjgl_nanovg_NanoVG_nnvgBeginFrame"*) ;; *) rm -f "$OUT/liblwjgl_nanovg.dylib" ;; esac
+          fi
+          if [ ! -s "$OUT/liblwjgl_vma.dylib" ] || [ ! -s "$OUT/liblwjgl_nanovg.dylib" ]; then
+            chmod +x scripts/build-lwjgl-extra-ios.sh
+            ./scripts/build-lwjgl-extra-ios.sh
+          else
+            lipo "$OUT/liblwjgl_vma.dylib" -verify_arch arm64
+            lipo "$OUT/liblwjgl_nanovg.dylib" -verify_arch arm64
+            echo "Using validated LWJGL 3.4.3 VMA and NanoVG natives"
           fi
 
       - name: Build shaderc with SPIRV-Tools
@@ -153,6 +173,8 @@ jobs:
           test -s "$OUT/liblwjgl_opengl.dylib"
           test -s "$OUT/liblwjgl_stb.dylib"
           test -s "$OUT/liblwjgl_tinyfd.dylib"
+          test -s "$OUT/liblwjgl_vma.dylib"
+          test -s "$OUT/liblwjgl_nanovg.dylib"
           test -s "$BUILT/libshaderc.dylib"
           test -s "$BUILT/libspirv-cross.dylib"
           test -s "$OUT/libSPIRV-Tools.dylib"
@@ -162,6 +184,10 @@ jobs:
           case "$shaderc_symbols" in *" _shaderc_compile_options_set_max_id_bound"*) ;; *) echo "Missing shaderc_compile_options_set_max_id_bound in libshaderc.dylib"; exit 1 ;; esac
           spirv_tools_symbols="$(nm -gU "$OUT/libSPIRV-Tools.dylib")"
           case "$spirv_tools_symbols" in *" _spvSoftwareVersionString"*) ;; *) echo "Missing spvSoftwareVersionString in libSPIRV-Tools.dylib"; exit 1 ;; esac
+          vma_symbols="$(nm -gU "$OUT/liblwjgl_vma.dylib")"
+          case "$vma_symbols" in *" _Java_org_lwjgl_util_vma_Vma_nvmaCreateAllocator"*) ;; *) echo "Missing LWJGL 3.4.3 VMA JNI entry point"; exit 1 ;; esac
+          nanovg_symbols="$(nm -gU "$OUT/liblwjgl_nanovg.dylib")"
+          case "$nanovg_symbols" in *" _Java_org_lwjgl_nanovg_NanoVG_nnvgBeginFrame"*) ;; *) echo "Missing LWJGL 3.4.3 NanoVG JNI entry point"; exit 1 ;; esac
           cross_symbols="$(nm -gU "$OUT/libspirv-cross.dylib")"
           case "$cross_symbols" in *" _spvc_context_create"*) ;; *) echo "Missing spvc_context_create in libspirv-cross.dylib"; exit 1 ;; esac
           mkdir -p dist/native
