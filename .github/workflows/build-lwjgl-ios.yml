@@ -130,7 +130,7 @@ jobs:
             lipo "$lib" -verify_arch arm64
             cp "$lib" dist/native/
           done
-          shasum -a 256 dist/native/* dist/java/* > dist/SHA256SUMS
+          (cd dist && shasum -a 256 native/* java/* > SHA256SUMS)
           (cd dist && zip -qry ../lwjgl-3.4.3-ios-arm64.zip java native SHA256SUMS)
           unzip -l lwjgl-3.4.3-ios-arm64.zip
           test -s lwjgl-3.4.3-ios-arm64.zip
