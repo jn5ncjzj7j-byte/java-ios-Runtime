@@ -72,11 +72,14 @@ jobs:
         run: |
           set -euo pipefail
           OUT="lwjgl-ios-build/Runtime/Frameworks343"
+          REF="3.4.3"
+          if [ "$(cat "$OUT/liblwjgl_vma.dylib.source" 2>/dev/null || true)" != "$REF" ]; then rm -f "$OUT/liblwjgl_vma.dylib" "$OUT/liblwjgl_vma.dylib.source"; fi
+          if [ "$(cat "$OUT/liblwjgl_nanovg.dylib.source" 2>/dev/null || true)" != "$REF" ]; then rm -f "$OUT/liblwjgl_nanovg.dylib" "$OUT/liblwjgl_nanovg.dylib.source"; fi
           if [ -s "$OUT/liblwjgl_vma.dylib" ] && [ -s "$OUT/liblwjgl_nanovg.dylib" ]; then
             vma_symbols="$(nm -gU "$OUT/liblwjgl_vma.dylib")"
             nanovg_symbols="$(nm -gU "$OUT/liblwjgl_nanovg.dylib")"
-            case "$vma_symbols" in *" _Java_org_lwjgl_util_vma_Vma_nvmaCreateAllocator"*) ;; *) rm -f "$OUT/liblwjgl_vma.dylib" ;; esac
-            case "$nanovg_symbols" in *" _Java_org_lwjgl_nanovg_NanoVG_nnvgBeginFrame"*) ;; *) rm -f "$OUT/liblwjgl_nanovg.dylib" ;; esac
+            case "$vma_symbols" in *" _Java_org_lwjgl_util_vma_Vma_nvmaCreateAllocator"*) ;; *) rm -f "$OUT/liblwjgl_vma.dylib" "$OUT/liblwjgl_vma.dylib.source" ;; esac
+            case "$nanovg_symbols" in *" _Java_org_lwjgl_nanovg_NanoVG_nnvgBeginFrame"*) ;; *) rm -f "$OUT/liblwjgl_nanovg.dylib" "$OUT/liblwjgl_nanovg.dylib.source" ;; esac
           fi
           if [ ! -s "$OUT/liblwjgl_vma.dylib" ] || [ ! -s "$OUT/liblwjgl_nanovg.dylib" ]; then
             chmod +x scripts/build-lwjgl-extra-ios.sh
@@ -143,11 +146,17 @@ jobs:
       - name: Build SPIRV-Cross
         run: |
           set -euo pipefail
-          if [ ! -s lwjgl-ios-build/Runtime/Frameworks/libspirv-cross.dylib ]; then
+          CROSS="lwjgl-ios-build/Runtime/Frameworks/libspirv-cross.dylib"
+          REF="41c2648c7d1d45b9c97922af2f6ad75e26802c29"
+          if [ "$(cat "$CROSS.source" 2>/dev/null || true)" != "$REF" ]; then
+            rm -f "$CROSS" "$CROSS.source"
+          fi
+          if [ ! -s "$CROSS" ]; then
             chmod +x scripts/build-spirv-cross-ios.sh
             ./scripts/build-spirv-cross-ios.sh
           else
-            echo "Using cached SPIRV-Cross build"
+            lipo "$CROSS" -verify_arch arm64
+            echo "Using pinned SPIRV-Cross build $REF"
           fi
 
       - name: Assemble upstream LWJGL Java modules
