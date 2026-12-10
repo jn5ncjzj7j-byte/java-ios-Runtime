@@ -61,10 +61,15 @@ jobs:
           set -euo pipefail
           WORK="$RUNNER_TEMP/spirv-tools"
           mkdir -p "$WORK"
-          git clone --filter=blob:none https://github.com/KhronosGroup/SPIRV-Tools.git "$WORK/src"
-          git -C "$WORK/src" checkout --detach ef96ed763b43b59b33b31b362f09a02b729fa1c9
-          git clone --filter=blob:none https://github.com/KhronosGroup/SPIRV-Headers.git "$WORK/src/external/spirv-headers"
-          git -C "$WORK/src/external/spirv-headers" checkout --detach 04fd3caa1e8267e4d95c806cad901181728e1006
+          git init "$WORK/src"
+          git -C "$WORK/src" remote add origin https://github.com/KhronosGroup/SPIRV-Tools.git
+          git -C "$WORK/src" fetch --depth 1 origin ef96ed763b43b59b33b31b362f09a02b729fa1c9
+          git -C "$WORK/src" checkout --detach FETCH_HEAD
+          mkdir -p "$WORK/src/external/spirv-headers"
+          git init "$WORK/src/external/spirv-headers"
+          git -C "$WORK/src/external/spirv-headers" remote add origin https://github.com/KhronosGroup/SPIRV-Headers.git
+          git -C "$WORK/src/external/spirv-headers" fetch --depth 1 origin 04fd3caa1e8267e4d95c806cad901181728e1006
+          git -C "$WORK/src/external/spirv-headers" checkout --detach FETCH_HEAD
           cmake -S "$WORK/src" -B "$WORK/build" -G Ninja \
             -DCMAKE_SYSTEM_NAME=iOS \
             -DCMAKE_OSX_ARCHITECTURES=arm64 \
