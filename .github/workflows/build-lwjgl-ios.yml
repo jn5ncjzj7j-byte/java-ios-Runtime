@@ -87,10 +87,11 @@ jobs:
           test -s "$BUILT/libspirv-cross.dylib"
           cp "$BUILT/libshaderc.dylib" "$OUT/libshaderc.dylib"
           cp "$BUILT/libspirv-cross.dylib" "$OUT/libspirv-cross.dylib"
-          nm -gU "$OUT/libshaderc.dylib" > dist-shaderc-symbols.txt
-          grep -q ' _spvSoftwareVersionString$' dist-shaderc-symbols.txt
-          grep -q ' _shaderc_compile_options_set_max_id_bound$' dist-shaderc-symbols.txt
-          nm -gU "$OUT/libspirv-cross.dylib" | grep -q ' _spvc_context_create$'
+          shaderc_symbols="$(nm -gU "$OUT/libshaderc.dylib")"
+          case "$shaderc_symbols" in *" _spvSoftwareVersionString"*) ;; *) echo "Missing spvSoftwareVersionString in libshaderc.dylib"; exit 1 ;; esac
+          case "$shaderc_symbols" in *" _shaderc_compile_options_set_max_id_bound"*) ;; *) echo "Missing shaderc_compile_options_set_max_id_bound in libshaderc.dylib"; exit 1 ;; esac
+          cross_symbols="$(nm -gU "$OUT/libspirv-cross.dylib")"
+          case "$cross_symbols" in *" _spvc_context_create"*) ;; *) echo "Missing spvc_context_create in libspirv-cross.dylib"; exit 1 ;; esac
           mkdir -p dist/native
           for lib in "$OUT"/*.dylib; do
             file "$lib" | grep -E 'Mach-O.*arm64|arm64.*Mach-O'
