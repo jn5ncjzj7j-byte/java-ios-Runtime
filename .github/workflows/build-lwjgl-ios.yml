@@ -73,7 +73,7 @@ jobs:
           mkdir -p dist/native
           for lib in "$OUT"/*.dylib; do
             file "$lib" | grep -E 'Mach-O.*arm64|arm64.*Mach-O'
-            lipo -verify_arch arm64 "$lib"
+            lipo "$lib" -verify_arch arm64
             cp "$lib" dist/native/
           done
           shasum -a 256 dist/native/* dist/java/* > dist/SHA256SUMS
