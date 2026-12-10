@@ -38,3 +38,4 @@ case "$symbols" in *" _spvc_context_create"*) ;; *) echo "Missing spvc_context_c
 mkdir -p "$(dirname "$OUT")"
 cp "$BUILT" "$OUT"
 install_name_tool -id "@rpath/$(basename "$OUT")" "$OUT"
+printf "%s\n" "$REF" > "$OUT.source"
