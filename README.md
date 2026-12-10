@@ -49,6 +49,6 @@ The first run after enabling the cache still has to populate it. A cache hit is 
 
 ## LWJGL 3.4.3 native ABI matching
 
-The iOS workflow builds the VMA and NanoVG JNI libraries from the same LWJGL 3.4.3 source tag as the Java modules. It validates representative JNI exports before packaging. The Amethyst build consumes these 3.4.3 libraries from the downloaded runtime archive and no longer copies the 3.4.1 VMA or NanoVG JNI libraries into the 3.4.3 directory. SDL3 and FreeType remain separate shared dependencies supplied by the existing launcher framework bundle.
+The iOS workflow builds the VMA and NanoVG JNI libraries from the same LWJGL 3.4.3 source tag as the Java modules. SPIRV-Cross is fetched by immutable commit `41c2648c7d1d45b9c97922af2f6ad75e26802c29` rather than tracking `main`, so cached and newly built shader dependencies use a reproducible source revision. It validates representative JNI exports before packaging. The Amethyst build consumes these 3.4.3 libraries from the downloaded runtime archive and no longer copies the 3.4.1 VMA or NanoVG JNI libraries into the 3.4.3 directory. SDL3 and FreeType remain separate shared dependencies supplied by the existing launcher framework bundle.
 
 A successful compile and symbol check do not establish that every Minecraft renderer or mod works. Vulkan initialization, shader compilation, mod-loader startup, and physical iPad gameplay still require device testing.
