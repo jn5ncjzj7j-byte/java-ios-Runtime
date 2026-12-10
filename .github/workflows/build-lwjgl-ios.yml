@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/build-lwjgl-ios.yml'
       - 'scripts/build-lwjgl-extra-ios.sh'
+      - 'scripts/build-spirv-cross-ios.sh'
 
 permissions:
   contents: write
@@ -41,7 +42,7 @@ jobs:
             lwjgl-ios-build/Runtime/Frameworks343
             ${{ runner.temp }}/spirv-tools
             dist/java
-          key: lwjgl-ios-343-v2-${{ runner.os }}-${{ hashFiles('.github/workflows/build-lwjgl-ios.yml', 'scripts/build-lwjgl-extra-ios.sh') }}-26baafb-spirv-ef96ed7
+          key: lwjgl-ios-343-v2-${{ runner.os }}-${{ hashFiles('.github/workflows/build-lwjgl-ios.yml', 'scripts/build-lwjgl-extra-ios.sh', 'scripts/build-spirv-cross-ios.sh') }}-26baafb-spirv-ef96ed7
           restore-keys: |
             lwjgl-ios-343-v2-${{ runner.os }}-
 
@@ -143,8 +144,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -s lwjgl-ios-build/Runtime/Frameworks/libspirv-cross.dylib ]; then
-            chmod +x lwjgl-ios-build/Scripts/build-spirv-cross.sh
-            ./lwjgl-ios-build/Scripts/build-spirv-cross.sh main
+            chmod +x scripts/build-spirv-cross-ios.sh
+            ./scripts/build-spirv-cross-ios.sh
           else
             echo "Using cached SPIRV-Cross build"
           fi
